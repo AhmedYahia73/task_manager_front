@@ -14,6 +14,10 @@ import {
   LogOut,
   Layers,
   Download,
+  CalendarOff,
+  CheckCircle2,
+  HelpCircle,
+  XCircle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -47,6 +51,7 @@ export default function AttendanceSheet() {
   const [selectedMonths, setSelectedMonths] = useState([now.getMonth() + 1]);
   const [search, setSearch] = useState('');
   const [onlineModalRow, setOnlineModalRow] = useState(null);
+  const [holidayModalRow, setHolidayModalRow] = useState(null);
 
   const monthsParam = useMemo(() => [...selectedMonths].sort((a, b) => a - b).join(','), [selectedMonths]);
   const { data, loading } = useGet(`/api/admin/hrm/attendance-sheet?year=${year}&months=${monthsParam}`);
@@ -67,13 +72,13 @@ export default function AttendanceSheet() {
   const totals = useMemo(() => {
     let attendanceDays = 0;
     let onlineDays = 0;
-    let onlineMinutes = 0;
+    let overtimeMinutes = 0;
     let delayMinutes = 0;
 
     for (const r of rows) {
       attendanceDays += r.attendanceDays || 0;
       onlineDays += r.onlineDays || 0;
-      onlineMinutes += Math.round((r.onlineHours || 0) * 60);
+      overtimeMinutes += Math.round((r.overtimeHours || 0) * 60);
       delayMinutes += Math.round((r.delayHours || 0) * 60);
     }
 
@@ -81,7 +86,7 @@ export default function AttendanceSheet() {
       employees: rows.length,
       attendanceDays,
       onlineDays,
-      onlineFormatted: formatMinutesToHHMM(onlineMinutes),
+      overtimeFormatted: formatMinutesToHHMM(overtimeMinutes),
       delayFormatted: formatMinutesToHHMM(delayMinutes),
     };
   }, [rows]);
@@ -106,7 +111,11 @@ export default function AttendanceSheet() {
       'Check-in Online Only',
       'Check-out Online Only',
       'Online All',
-      'Online Hours (HH:MM)',
+      'Holidays',
+      'Holidays (With Approve)',
+      'Holidays (Without Request)',
+      'Holidays (With Reject)',
+      'Overtime Hours (HH:MM)',
       'Delay Hours (HH:MM)',
     ];
     const csvRows = rows.map((r) => [
@@ -117,7 +126,11 @@ export default function AttendanceSheet() {
       r.onlineCheckinOnlyDays,
       r.onlineCheckoutOnlyDays,
       r.onlineAllDays,
-      `"${r.onlineHoursFormatted}"`,
+      r.holidayDays,
+      r.holidayWithApproveDays,
+      r.holidayWithoutRequestDays,
+      r.holidayWithRejectDays,
+      `"${r.overtimeFormatted}"`,
       `"${r.delayFormatted}"`,
     ]);
     const csvContent = [headers.join(','), ...csvRows.map((c) => c.join(','))].join('\n');
@@ -228,7 +241,7 @@ export default function AttendanceSheet() {
       </div>
 
       {/* KPI Strip + Search Bar */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <div className="bg-card border border-border rounded-2xl p-4 flex items-center justify-between">
           <div>
             <p className="text-xs font-medium text-muted-foreground">Employees</p>
@@ -238,21 +251,28 @@ export default function AttendanceSheet() {
         </div>
         <div className="bg-card border border-border rounded-2xl p-4 flex items-center justify-between">
           <div>
-            <p className="text-xs font-medium text-muted-foreground">Total Attendance Days</p>
+            <p className="text-xs font-medium text-muted-foreground">Attendance Days</p>
             <p className="text-xl font-bold text-emerald-600 dark:text-emerald-400">{totals.attendanceDays}</p>
           </div>
           <CalendarCheck className="w-5 h-5 text-emerald-500" />
         </div>
         <div className="bg-card border border-border rounded-2xl p-4 flex items-center justify-between">
           <div>
-            <p className="text-xs font-medium text-muted-foreground">Total Online (Days / Hrs)</p>
-            <p className="text-xl font-bold text-blue-600 dark:text-blue-400">
-              {totals.onlineDays} <span className="text-sm font-mono">({totals.onlineFormatted})</span>
-            </p>
+            <p className="text-xs font-medium text-muted-foreground">Online Days</p>
+            <p className="text-xl font-bold text-blue-600 dark:text-blue-400">{totals.onlineDays}</p>
           </div>
           <Globe className="w-5 h-5 text-blue-500" />
         </div>
         <div className="bg-card border border-border rounded-2xl p-4 flex items-center justify-between">
+          <div>
+            <p className="text-xs font-medium text-muted-foreground">Total Overtime</p>
+            <p className="text-xl font-bold font-mono text-indigo-600 dark:text-indigo-400">
+              {totals.overtimeFormatted}
+            </p>
+          </div>
+          <Clock className="w-5 h-5 text-indigo-500" />
+        </div>
+        <div className="col-span-2 lg:col-span-1 bg-card border border-border rounded-2xl p-4 flex items-center justify-between">
           <div>
             <p className="text-xs font-medium text-muted-foreground">Total Delay</p>
             <p className="text-xl font-bold font-mono text-rose-600 dark:text-rose-400">
@@ -302,7 +322,8 @@ export default function AttendanceSheet() {
                   <th className="px-5 py-4">Department</th>
                   <th className="px-5 py-4 text-center">Attendance Days</th>
                   <th className="px-5 py-4 text-center">Online Days</th>
-                  <th className="px-5 py-4 text-center">Online Hours</th>
+                  <th className="px-5 py-4 text-center">Holidays</th>
+                  <th className="px-5 py-4 text-center">Overtime Hours</th>
                   <th className="px-5 py-4 text-center">Delay Hours</th>
                 </tr>
               </thead>
@@ -367,9 +388,27 @@ export default function AttendanceSheet() {
                     </td>
 
                     <td className="px-5 py-3.5 text-center">
-                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 font-mono font-bold text-xs">
+                      <button
+                        type="button"
+                        onClick={() => setHolidayModalRow(row)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-800 dark:bg-amber-950/60 dark:hover:bg-amber-900/80 dark:text-amber-300 font-bold text-xs transition-colors cursor-pointer"
+                        title="Click to view holidays breakdown"
+                      >
+                        <CalendarOff className="w-3.5 h-3.5" />
+                        {row.holidayDays} days
+                      </button>
+                    </td>
+
+                    <td className="px-5 py-3.5 text-center">
+                      <span
+                        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg font-mono font-bold text-xs ${
+                          row.overtimeHours > 0
+                            ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300'
+                            : 'bg-muted text-muted-foreground'
+                        }`}
+                      >
                         <Clock className="w-3.5 h-3.5" />
-                        {row.onlineHoursFormatted}
+                        {row.overtimeFormatted}
                       </span>
                     </td>
 
@@ -469,9 +508,97 @@ export default function AttendanceSheet() {
               </div>
 
               <div className="pt-2 flex items-center justify-between border-t border-border text-sm">
-                <span className="text-muted-foreground font-medium">Total Online Hours:</span>
-                <span className="font-mono font-bold text-blue-600 dark:text-blue-400 text-base">
-                  {onlineModalRow.onlineHoursFormatted}
+                <span className="text-muted-foreground font-medium">Total Online Days:</span>
+                <span className="font-bold text-blue-600 dark:text-blue-400 text-base">
+                  {onlineModalRow.onlineDays} days
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Holidays Breakdown Modal */}
+      {holidayModalRow && (
+        <div
+          className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center z-50 p-4"
+          onClick={() => setHolidayModalRow(null)}
+        >
+          <div
+            className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95 duration-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-muted/30">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center">
+                  <CalendarOff className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-foreground text-base">{holidayModalRow.user.name}</h3>
+                  <p className="text-xs text-muted-foreground">Holidays & Absence Breakdown</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setHolidayModalRow(null)}
+                className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-3">
+              <div className="flex items-center justify-between p-4 rounded-xl bg-muted/40 border border-border/60">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-lg bg-emerald-500/15 text-emerald-600 flex items-center justify-center">
+                    <CheckCircle2 className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-foreground">With Approve Request</p>
+                    <p className="text-xs text-muted-foreground">Approved holiday / allowed absence</p>
+                  </div>
+                </div>
+                <span className="text-lg font-bold text-emerald-600 dark:text-emerald-400">
+                  {holidayModalRow.holidayWithApproveDays}{' '}
+                  <span className="text-xs font-normal text-muted-foreground">days</span>
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between p-4 rounded-xl bg-muted/40 border border-border/60">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-lg bg-orange-500/15 text-orange-600 flex items-center justify-center">
+                    <HelpCircle className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-foreground">Without Request</p>
+                    <p className="text-xs text-muted-foreground">Unexcused absence / pending request</p>
+                  </div>
+                </div>
+                <span className="text-lg font-bold text-orange-600 dark:text-orange-400">
+                  {holidayModalRow.holidayWithoutRequestDays}{' '}
+                  <span className="text-xs font-normal text-muted-foreground">days</span>
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between p-4 rounded-xl bg-muted/40 border border-border/60">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-lg bg-rose-500/15 text-rose-600 flex items-center justify-center">
+                    <XCircle className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-foreground">With Reject Request</p>
+                    <p className="text-xs text-muted-foreground">Holiday request was rejected</p>
+                  </div>
+                </div>
+                <span className="text-lg font-bold text-rose-600 dark:text-rose-400">
+                  {holidayModalRow.holidayWithRejectDays}{' '}
+                  <span className="text-xs font-normal text-muted-foreground">days</span>
+                </span>
+              </div>
+
+              <div className="pt-2 flex items-center justify-between border-t border-border text-sm">
+                <span className="text-muted-foreground font-medium">Total Holidays:</span>
+                <span className="font-bold text-amber-600 dark:text-amber-400 text-base">
+                  {holidayModalRow.holidayDays} days
                 </span>
               </div>
             </div>
