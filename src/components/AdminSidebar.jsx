@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { removeAuthToken, isAdminRole, isLeaderSalesRole, isSalesRole, isEngineerRole } from '@/utils/auth';
+import { removeAuthToken, isAdminRole, isLeaderSalesRole, isSalesRole, isEngineerRole, normalizeRole } from '@/utils/auth';
 import { ThemeSwitcher } from './ThemeSwitcher';
 import { useRoleNames } from '@/context/RoleNameContext';
 import { useMutation } from '@/hooks/useMutation';
@@ -38,6 +38,8 @@ export const AdminSidebar = ({ isOpen, onClose }) => {
   const isLeader = isLeaderSalesRole(userRole);
   const isSales = isSalesRole(userRole);
   const isEngineer = isEngineerRole(userRole);
+  const normalizedRole = normalizeRole(userRole);
+  const isOverTimeUser = normalizedRole === 'engineer' || normalizedRole === 'leader_sales';
   const [isHrmOpen, setIsHrmOpen] = useState(false);
   const [isApplicationsOpen, setIsApplicationsOpen] = useState(false);
   const [isCompanyOpen, setIsCompanyOpen] = useState(false);
@@ -88,6 +90,7 @@ export const AdminSidebar = ({ isOpen, onClose }) => {
           { name: 'Sales Projects', path: '/admin/sales-projects', icon: 'storefront', adminOrLeaderOrSales: true },
           { name: 'Admins', path: '/admin/admins', icon: 'admin_panel_settings', adminOnly: true },
           { name: 'My HRM', path: '/admin/my-hrm', icon: 'event_note', notAdmin: true, notSales: true },
+          { name: 'Overtime Requests', path: '/admin/over-time-requests', icon: 'more_time', overTimeUserOnly: true },
           { 
             name: 'HRM', 
             icon: 'manage_accounts', 
@@ -96,8 +99,10 @@ export const AdminSidebar = ({ isOpen, onClose }) => {
               { name: 'Holiday Requests', path: '/admin/holiday-requests', icon: 'beach_access' },
               { name: 'Online Requests', path: '/admin/online-requests', icon: 'home_work' },
               { name: 'Extra Time Requests', path: '/admin/extra-time-requests', icon: 'timer' },
+              { name: 'Overtime Requests', path: '/admin/over-time-requests', icon: 'more_time' },
               { name: 'Employee Live', path: '/admin/employee-live', icon: 'monitor_heart' },
               { name: 'Attendance', path: '/admin/attendance', icon: 'how_to_reg' },
+              { name: 'Attendance Sheet', path: '/admin/attendance-sheet', icon: 'table_chart' },
               { name: 'Payroll', path: '/admin/payroll', icon: 'account_balance_wallet' },
               { name: 'Holidays System', path: '/admin/holidays-system', icon: 'event_available' },
               { name: 'Permissions', path: '/admin/permissions', icon: 'verified_user' },
@@ -138,6 +143,7 @@ export const AdminSidebar = ({ isOpen, onClose }) => {
           if (item.adminOrLeaderOrSales && !isAdmin && !isLeader && !isSales) return false;
           if (item.notAdmin && isAdmin) return false;
           if (item.notSales && isSales) return false;
+          if (item.overTimeUserOnly && !isOverTimeUser) return false;
           return true;
         })
         .map((item) => {

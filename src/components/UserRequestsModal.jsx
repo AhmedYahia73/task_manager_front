@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
-import { X, CalendarDays, Clock, Globe, Timer } from 'lucide-react';
+import { X, CalendarDays, Clock, Globe, Timer, AlarmClockPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useMutation } from '@/hooks/useMutation';
 import { toast } from 'sonner';
+import { getCurrentUser, normalizeRole } from '@/utils/auth';
 
 export default function UserRequestsModal({ onClose }) {
-  const [requestType, setRequestType] = useState('holiday'); // holiday, online, permission, extra_time
+  const [requestType, setRequestType] = useState('holiday'); // holiday, online, permission, extra_time, over_time
+  const role = normalizeRole(getCurrentUser()?.role);
+  const canUseOverTime = role === 'engineer' || role === 'leader_sales';
   const [date, setDate] = useState('');
   const [hours, setHours] = useState('');
   const [reason, setReason] = useState('');
@@ -30,6 +33,8 @@ export default function UserRequestsModal({ onClose }) {
       if (!hours) return toast.error('Please specify hours');
       endpoint = '/api/user/requests/permission';
       payload = { date, hours: Number(hours), reason };
+    } else if (requestType === 'over_time') {
+      endpoint = '/api/user/requests/over-time';
     } else if (requestType === 'extra_time') {
       if (!earlyAttend && !lateLeave) {
         return toast.error('Please select at least Early Attendance or Late Leave');
@@ -66,7 +71,7 @@ export default function UserRequestsModal({ onClose }) {
         
         <div className="p-5">
           {/* Request Type Selector */}
-          <div className="grid grid-cols-4 gap-2 mb-6">
+          <div className={`grid ${canUseOverTime ? 'grid-cols-5' : 'grid-cols-4'} gap-2 mb-6`}>
             <button
               type="button"
               onClick={() => setRequestType('holiday')}
@@ -107,6 +112,18 @@ export default function UserRequestsModal({ onClose }) {
               <Timer className="w-4 h-4 mb-1" />
               <span className="text-[11px] font-semibold">Extra Time</span>
             </button>
+            {canUseOverTime && (
+              <button
+                type="button"
+                onClick={() => setRequestType('over_time')}
+                className={`flex flex-col items-center justify-center p-2.5 rounded-xl border transition-all ${
+                  requestType === 'over_time' ? 'bg-primary/10 border-primary text-primary shadow-sm' : 'bg-background border-border text-muted-foreground hover:bg-muted'
+                }`}
+              >
+                <AlarmClockPlus className="w-4 h-4 mb-1" />
+                <span className="text-[11px] font-semibold">Overtime</span>
+              </button>
+            )}
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">

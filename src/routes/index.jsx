@@ -17,7 +17,9 @@ import { Settings } from '@/Pages/Admin/Settings';
 import HolidayRequests from '@/Pages/Admin/HRM/HolidayRequests';
 import OnlineRequests from '@/Pages/Admin/HRM/OnlineRequests';
 import ExtraTimeRequests from '@/Pages/Admin/HRM/ExtraTimeRequests';
+import OverTimeRequests from '@/Pages/Admin/HRM/OverTimeRequests';
 import Attendance from '@/Pages/Admin/HRM/Attendance';
+import AttendanceSheet from '@/Pages/Admin/HRM/AttendanceSheet';
 import HolidaysSystem from '@/Pages/Admin/HRM/HolidaysSystem';
 import Permissions from '@/Pages/Admin/HRM/Permissions';
 import MyHRM from '@/Pages/Admin/MyHRM';
@@ -231,7 +233,9 @@ export const router = createBrowserRouter([
       { path: 'holiday-requests', element: <HolidayRequests /> },
       { path: 'online-requests', element: <OnlineRequests /> },
       { path: 'extra-time-requests', element: <ExtraTimeRequests /> },
+      { path: 'over-time-requests', element: <OverTimeRequests /> },
       { path: 'attendance', element: <Attendance /> },
+      { path: 'attendance-sheet', element: <AttendanceSheet /> },
       { path: 'holidays-system', element: <HolidaysSystem /> },
       { path: 'permissions', element: <Permissions /> },
       { path: 'my-hrm', element: <NonSalesMyHRMRoute /> },

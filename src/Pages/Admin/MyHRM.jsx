@@ -1,11 +1,16 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { UserAttendance } from '@/components/UserAttendance';
 import AttendanceReport from '@/components/AttendanceReport';
 import UserRequestsModal from '@/components/UserRequestsModal';
+import { getCurrentUser, normalizeRole } from '@/utils/auth';
 
 const MyHRM = () => {
   const [isRequestModalOpen, setIsRequestModalOpen] = useState(false);
+  const navigate = useNavigate();
+  const role = normalizeRole(getCurrentUser()?.role);
+  const canUseOverTime = role === 'engineer' || role === 'leader_sales';
 
   return (
     <div className="p-6 md:p-8 space-y-8 bg-gradient-to-br from-background to-muted/20 min-h-screen relative text-foreground">
@@ -18,13 +23,25 @@ const MyHRM = () => {
           </h1>
           <p className="text-muted-foreground mt-2 text-lg">Manage your attendance and requests</p>
         </div>
-        <Button 
-          onClick={() => setIsRequestModalOpen(true)}
-          className="bg-primary hover:bg-primary/90 text-white shadow-md flex items-center gap-2"
-        >
-          <span className="material-symbols-outlined text-[20px]">add_task</span>
-          New Request
-        </Button>
+        <div className="flex items-center gap-3">
+          {canUseOverTime && (
+            <Button
+              variant="outline"
+              onClick={() => navigate('/admin/over-time-requests')}
+              className="flex items-center gap-2 border-primary/30 text-primary hover:bg-primary/10"
+            >
+              <span className="material-symbols-outlined text-[20px]">more_time</span>
+              My Overtime Requests
+            </Button>
+          )}
+          <Button 
+            onClick={() => setIsRequestModalOpen(true)}
+            className="bg-primary hover:bg-primary/90 text-white shadow-md flex items-center gap-2"
+          >
+            <span className="material-symbols-outlined text-[20px]">add_task</span>
+            New Request
+          </Button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
