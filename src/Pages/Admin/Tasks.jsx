@@ -961,6 +961,7 @@ const Tasks = () => {
   };
 
   const handleDelete = async (id) => {
+    if (!isAdmin) return;
     if (!window.confirm('Are you sure you want to delete this task?')) return;
     
     const response = await mutate({
@@ -1671,7 +1672,7 @@ const Tasks = () => {
                             >
                               <Edit className="w-4 h-4" />
                             </button>
-                            {isLeaderOrAdmin && (
+                            {isAdmin && (
                               <button
                                 onClick={() => handleDelete(task.id)}
                                 className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10"

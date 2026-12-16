@@ -232,7 +232,7 @@ export const KanbanCard = ({
             <Edit className="w-3.5 h-3.5" />
           </button>
 
-          {canManageThisTask && (
+          {isAdmin && (
             <button
               type="button"
               title="Delete Task"
